@@ -261,12 +261,25 @@
         return{face:"D",index:(1-z)*3+(x+1)};
       }
       var TOTAL=43252003274489856000n;
-      function counterValue(moves,target,firmaMoves){
+      /* Previsione del numero di combinazioni: dopo la rivelazione il
+         numero è quello impostato, e ogni mossa in più lo cambia
+         completamente. Prima della rivelazione cresce come il totale
+         standard (43 quintilioni). */
+      function firmaScrambled(target,extra){
+        var p=Number(target),d=String(p).length;
+        var lo=Math.pow(10,d-1),hi=Math.pow(10,d)-1,range=hi-lo+1;
+        var h=Math.imul(p^0x9E3779B9,2654435761);
+        h=Math.imul(h^Math.imul(extra+1,0x85EBCA6B),0xC2B2AE35);
+        h^=h>>>13;h=Math.imul(h,0x27D4EB2F);h^=h>>>16;
+        var v=lo+((h>>>0)%range);
+        if(v===p)v=lo+((v-lo+1)%range);
+        return BigInt(v);
+      }
+      function counterValue(moves,target){
         if(moves<=0)return 0n;
-        if(target!==null){
-          if(moves>=firmaMoves)return target;
-          var v=Math.exp(Math.log(Number(target))*(moves/firmaMoves));
-          return BigInt(Math.max(1,Math.round(v)));
+        if(target!==null&&firmaRevealed){
+          if(firmaExtra<=0)return target;
+          return firmaScrambled(target,firmaExtra);
         }
         if(moves>=12)return TOTAL;
         return BigInt(Math.round(Math.exp(Math.log(Number(TOTAL))*(moves/12))));
@@ -299,7 +312,7 @@
         settings:{
           activeDesignId:1,theme:"palco",magicDelaySec:0,resolveWaitSec:8,
           singleMagic:false,autoRotate:false,showCounter:true,
-          firmaEnabled:false,firmaNumber:"12345678",firmaMoves:8,
+          firmaEnabled:false,firmaNumber:"12345678",
           previsioniEnabled:false,previsioniNumber:"32",
           indicators:true,sound:true
         }
@@ -334,6 +347,7 @@
       /* ---- riferimenti UI ---- */
       function $(id){return document.getElementById(id);}
       var phase="pronto",moveCount=0,waitRemaining=null,showMode=false,showCountersInShowMode=false;
+      var firmaRevealed=false,firmaExtra=0;
       var PHASE_HINT={
         pronto:"Cubo risolto: la persona mescola quanto vuoi, senza limite di mosse",
         mescola:"Mescola quanto vuoi, senza limite di mosse",
@@ -353,7 +367,7 @@
         $("counterBox").style.display=showCount?"block":"none";
         $("tagline").style.display=showCount?"none":"block";
         if(showCount){
-          var txt=formatCounter(counterValue(moveCount,firmaTarget(),state.settings.firmaMoves));
+          var txt=formatCounter(counterValue(moveCount,firmaTarget()));
           var counterEl=$("counter");
           counterEl.textContent=txt;
           counterEl.style.fontSize=Math.min(30,Math.max(14,(window.innerWidth*0.44)/(txt.length*0.52)))+"px";
@@ -628,10 +642,13 @@
           });
         }
         function afterMove(){
-          moveCount+=1;refreshTop();playClick();
+          moveCount+=1;
+          if(firmaRevealed)firmaExtra+=1;
+          refreshTop();playClick();
           lastMoveAt=performance.now();
           if(queue.length===0&&matchesPattern(SOLVED)&&phase!=="normale"){
-            moveCount=0;triggerDir=null;pendingSince=null;showCountersInShowMode=false;
+            moveCount=0;firmaRevealed=false;firmaExtra=0;
+            triggerDir=null;pendingSince=null;showCountersInShowMode=false;
             reportWait(null);setIndicator(false);setPhase("pronto");refreshTop();
             return;
           }
@@ -688,13 +705,19 @@
             var pn=parseInt(state.settings.previsioniNumber,10);
             if(!isNaN(pn)&&pn>0)moveCount=pn;
           }
+          /* Previsione del numero di combinazioni: nello stesso momento
+             in cui compare la previsione, il numero mostrato diventa
+             quello impostato. Ogni mossa in più dopo lo cambia. */
+          if(firmaTarget()!==null){firmaRevealed=true;firmaExtra=0;}
+          else{firmaRevealed=false;firmaExtra=0;}
           if(state.settings.singleMagic){magicEnabled=false;setPhase("normale");}
           else setPhase("risolto");
         }
         function resetRoutine(animateOrientation){
           queue=[];
           if(anim)finishMove();
-          moveCount=0;magicEnabled=true;triggerDir=null;pendingSince=null;showCountersInShowMode=false;
+          moveCount=0;firmaRevealed=false;firmaExtra=0;
+          magicEnabled=true;triggerDir=null;pendingSince=null;showCountersInShowMode=false;
           lastMoveAt=performance.now();
           reportWait(null);setIndicator(false);
           snapshot=null;swapped.clear();fades=[];
@@ -820,11 +843,12 @@
           drag.lastX=e.clientX;drag.lastY=e.clientY;
           if(Math.hypot(dxTotal,dyTotal)>8)drag.moved=true;
           if(drag.mode==="undecided"&&Math.hypot(dxTotal,dyTotal)>14){
-            /* Dopo la rivelazione, con la Previsione delle mosse attiva e il
-               contatore mostrato in Spettacolo, i giri di faccia della prova
-               (33, 34) sono permessi: il cubo resta sulla previsione. */
+            /* Dopo la rivelazione, con la Previsione delle mosse e/o la
+               Previsione del numero di combinazioni attiva e i contatori
+               mostrati in Spettacolo, i giri di faccia della prova sono
+               permessi: il cubo resta sulla previsione. */
             var canMove=phase==="pronto"||phase==="mescola"||phase==="normale"||
-              (phase==="risolto"&&state.settings.previsioniEnabled&&showCountersInShowMode);
+              (phase==="risolto"&&(state.settings.previsioniEnabled||firmaTarget()!==null)&&showCountersInShowMode);
             if(canMove&&drag.hitCubie){drag.mode="move";decideMove(drag,dxTotal,dyTotal);}
             else drag.mode="rotate";
           }
@@ -1098,14 +1122,14 @@
         html+=toggleHTML("sound","Suoni",
           "Solo il click naturale delle mosse: nessun suono quando compare la previsione.");
         html+='<div class="firmabox">'+
-          toggleHTML("firmaEnabled","Firma del numero",
-            "Il contatore si ferma esattamente sul numero che hai scelto tu: prediction da mentalista.");
+          toggleHTML("firmaEnabled","Previsione del numero di combinazioni",
+            "Quando ruoti il cubo e compare la previsione, il numero di combinazioni diventa quello che hai scelto tu. Ogni mossa in più dopo lo cambia completamente.");
         if(s.firmaEnabled){
-          html+='<div class="firmagrid"><div>'+
-            '<label class="flabel" for="firmaNumber" style="margin-top:0">Numero forzato</label>'+
-            '<input type="text" id="firmaNumber" inputmode="numeric" aria-label="Numero forzato" value="'+esc(s.firmaNumber)+'"></div>'+
-            '<div><label class="flabel" for="firmaMoves" style="margin-top:0">Dopo '+s.firmaMoves+" mosse</label>"+
-            '<input type="range" id="firmaMoves" aria-label="Mosse per la firma del numero" min="3" max="20" step="1" value="'+s.firmaMoves+'"></div></div>';
+          html+='<label class="flabel" for="firmaNumber" style="margin-top:6px">Numero previsto</label>'+
+            '<p class="fhelp">Lo spettatore mescola quanto vuole: quando ruoti il cubo e compare la previsione, '+
+            'il numero di combinazioni arriva a questo numero (massimo 8 cifre). Prima della rivelazione, se lo mostri con due tocchi in Spettacolo, '+
+            'vedi il totale standard. Dopo la rivelazione, ogni giro di faccia in più cambia il numero completamente.</p>'+
+            '<input type="text" id="firmaNumber" inputmode="numeric" aria-label="Numero previsto di combinazioni" value="'+esc(s.firmaNumber)+'">';
         }
         html+="</div>";
         html+='<div class="firmabox">'+
@@ -1173,9 +1197,10 @@
         "(o tocco nell'angolo in alto a destra) per farli ricomparire.</p>"+
         "<p><strong>Spia per te.</strong> Il puntino arancione pulsa quando la resolve è pronta e puoi ruotare il cubo. "+
         "Quando la previsione compare non c'è nessun lampo, nessun suono e nessun segnale. Puoi spegnere la spia da Impostazioni.</p>"+
-        "<p><strong>Firma del numero.</strong> Da Impostazioni puoi forzare il contatore delle combinazioni a fermarsi sul numero "+
-        "che hai predetto, dopo il numero di mosse che decidi tu. Con la Firma attiva, due tocchi in Spettacolo mostrano il numero, "+
-        "uguale a quello della schermata principale; altri due lo nascondono.</p>"+
+        "<p><strong>Previsione del numero di combinazioni.</strong> Da Impostazioni attivi la modalità e scegli il numero (per esempio 12345678). "+
+        "Lo spettatore mescola quanto vuole; quando ruoti il cubo e compare la previsione, il numero di combinazioni diventa nello stesso momento "+
+        "quello che hai scelto. Dopo la rivelazione, ogni giro di faccia in più cambia il numero completamente: così dimostri che con una mossa "+
+        "in più il numero sarebbe stato un altro. Due tocchi in Spettacolo mostrano il numero, uguale a quello della schermata principale; altri due lo nascondono.</p>"+
         "<p><strong>Previsione delle mosse.</strong> Da Impostazioni attivi la modalità e scegli il numero (per esempio 32). "+
         "Lo spettatore mescola in Spettacolo quanto vuole; quando ruoti il cubo e compare la previsione, il contatore delle mosse "+
         "arriva nello stesso momento al numero che hai scelto. Due tocchi in Spettacolo mostrano i contatori attivati nelle Impostazioni "+
@@ -1312,13 +1337,7 @@
         });
         var fn=$("firmaNumber");
         if(fn)fn.addEventListener("input",function(){
-          updateSettings({firmaNumber:fn.value.replace(/\D/g,"").slice(0,20)||"0"});
-        });
-        var fm=$("firmaMoves");
-        if(fm)fm.addEventListener("input",function(){
-          updateSettings({firmaMoves:Number(fm.value)});
-          var lbl=body.querySelector('label[for="firmaMoves"]');
-          if(lbl)lbl.textContent="Dopo "+fm.value+" mosse";
+          updateSettings({firmaNumber:fn.value.replace(/\D/g,"").slice(0,8)||"0"});
         });
         var pv=$("previsioniNumber");
         if(pv)pv.addEventListener("input",function(){
