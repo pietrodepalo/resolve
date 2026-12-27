@@ -51,6 +51,8 @@
       #rightinfo{width:72px;flex:none;display:flex;justify-content:flex-end;padding-top:6px}
       #dot{width:12px;height:12px;border-radius:50%;background:#fb923c;display:none}
       #dot.on{display:block;animation:pulse .7s ease-in-out infinite}
+      #showDot{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:14px;width:6px;height:6px;border-radius:50%;background:#fb923c;display:none;z-index:30;pointer-events:none}
+      body.showmode #showDot.on{display:block}
       @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
       #hint{margin:0;padding-bottom:4px;text-align:center;font-size:12px;color:var(--dim)}
       /* ---- stage ---- */
@@ -175,6 +177,7 @@
         </div>
         <p id="hint"></p>
       </div>
+      <span id="showDot" role="img" aria-label="Resolve pronta: ruota il cubo"></span>
 
       <div id="stageWrap">
         <div id="stage" role="img" aria-label="Cubo 3D Resolve: parte risolto, trascina le facce per mescolare quanto vuoi; quando la resolve è pronta, trascina per ruotare tutto il cubo e girandolo compare la previsione"></div>
@@ -536,7 +539,9 @@
           reportedWait=sec;waitRemaining=sec;refreshTop();
         }
         function setIndicator(on){
-          $("dot").className=on&&state.settings.indicators?"on":"";
+          var v=on&&state.settings.indicators?"on":"";
+          $("dot").className=v;
+          $("showDot").className=v;
         }
         function playClick(){
           if(!state.settings.sound)return;
@@ -1195,7 +1200,7 @@
         "Il pulsante Ruota invece fa partire subito la resolve, senza aspettare.</p>"+
         "<p><strong>Modalità Spettacolo.</strong> Nasconde tutti i controlli: resta solo il cubo. Tre tocchi rapidi sul cubo "+
         "(o tocco nell'angolo in alto a destra) per farli ricomparire.</p>"+
-        "<p><strong>Spia per te.</strong> Il puntino arancione pulsa quando la resolve è pronta e puoi ruotare il cubo. "+
+        "<p><strong>Spia per te.</strong> Il puntino arancione pulsa quando la resolve è pronta e puoi ruotare il cubo. In Spettacolo il puntino è piccolissimo, in alto a destra. "+
         "Quando la previsione compare non c'è nessun lampo, nessun suono e nessun segnale. Puoi spegnere la spia da Impostazioni.</p>"+
         "<p><strong>Previsione del numero di combinazioni.</strong> Da Impostazioni attivi la modalità e scegli il numero (per esempio 12345678). "+
         "Lo spettatore mescola quanto vuole; quando ruoti il cubo e compare la previsione, il numero di combinazioni diventa nello stesso momento "+
@@ -1320,7 +1325,7 @@
           updateSettings(patch);
           if(el.getAttribute("data-toggle")==="firmaEnabled")renderPanel();
           if(el.getAttribute("data-toggle")==="previsioniEnabled")renderPanel();
-          if(el.getAttribute("data-toggle")==="indicators"&&!el.checked)$("dot").className="";
+          if(el.getAttribute("data-toggle")==="indicators"&&!el.checked){$("dot").className="";$("showDot").className="";}
         });
         var md=$("magicDelay");
         if(md)md.addEventListener("input",function(){
