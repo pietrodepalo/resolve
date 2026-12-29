@@ -1,5 +1,5 @@
-/* Resolve - service worker v6 */
-const CACHE = 'resolve-v7';
+/* Resolve - service worker v8 */
+const CACHE = 'resolve-v8';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
