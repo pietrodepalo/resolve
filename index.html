@@ -75,6 +75,11 @@
         padding:8px 2px;font-size:12px;line-height:1.15;text-align:center;background:rgba(22,22,31,.78);box-shadow:inset 0 0 0 1px var(--border);min-height:50px}
       .bigbtn svg,.smallbtn svg{flex:none}
       body.showmode #topband,body.showmode #controls{visibility:hidden}
+      /* In Spettacolo la fascia in alto e i controlli in basso sono nascosti
+         ma occupano spazio: un dito che parte lì non arrivava mai al canvas,
+         quindi il cubo non ruotava. touch-action:none qui sotto fa sì che
+         il trascinamento venga consegnato all'app da tutto lo schermo. */
+      #topband,#controls{touch-action:none}
       /* In Spettacolo i contatori sono nascosti di default: due tocchi li
          mostrano (solo quelli attivati nelle Impostazioni: Mosse e/o Firma),
          altri due li nascondono. Restano nello stesso posto, stessa
@@ -828,8 +833,14 @@
           });
           if(best)enqueue(best.move);
         }
-        var el=renderer.domElement;
+        /* Il trascinamento parte da tutto lo schermo, non solo dal cubo:
+           in Spettacolo la fascia in alto e i controlli in basso sono
+           nascosti ma occupano spazio, e un dito che partiva lì non
+           arrivava mai al canvas. I tocchi su bottoni e pannelli restano
+           loro: un dito che parte su un bottone non ruota il cubo. */
+        var el=document.getElementById("app");
         el.addEventListener("pointerdown",function(e){
+          if(e.target&&e.target.closest&&e.target.closest("button,input,select,textarea,a,#overlay"))return;
           e.preventDefault();
           needsRender=true;lastInteract=performance.now();
           rotateAnim=null;inertia={x:0,y:0};
