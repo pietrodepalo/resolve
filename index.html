@@ -833,14 +833,15 @@
           });
           if(best)enqueue(best.move);
         }
-        /* Il trascinamento parte da tutto lo schermo, non solo dal cubo:
-           in Spettacolo la fascia in alto e i controlli in basso sono
-           nascosti ma occupano spazio, e un dito che partiva lì non
-           arrivava mai al canvas. I tocchi su bottoni e pannelli restano
-           loro: un dito che parte su un bottone non ruota il cubo. */
+        /* In Spettacolo il cubo ruota da tutto lo schermo: la fascia in
+           alto e i controlli in basso sono nascosti ma occupano spazio, e
+           un dito che partiva lì non arrivava mai al canvas. Nella
+           schermata segreta invece le zone dei tasti non ruotano: un dito
+           che parte lì non fa niente, i tasti restano tasti. */
         var el=document.getElementById("app");
         el.addEventListener("pointerdown",function(e){
           if(e.target&&e.target.closest&&e.target.closest("button,input,select,textarea,a,#overlay"))return;
+          if(!showMode&&!(e.target&&e.target.closest&&e.target.closest("#stage")))return;
           e.preventDefault();
           needsRender=true;lastInteract=performance.now();
           rotateAnim=null;inertia={x:0,y:0};
